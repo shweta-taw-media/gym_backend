@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  GYM_ADMIN
+  MEMBER
+
+  @@map("users_role_enum")
+}
+
+model Gym {
+  id        String   @id @db.VarChar(24)
+  name      String   @db.VarChar(120)
+  email     String   @unique @db.VarChar(160)
+  phone     String?  @db.VarChar(20)
+  address   String?
+  logoUrl   String?  @map("logo_url")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  users User[]
+  plans Plan[]
+  subscriptions Subscription[]
+  services GymService[]
+
+  @@map("gyms")
+}
+
+model GymService {
+  id          String   @id @db.VarChar(24)
+  gymId       String   @map("gym_id") @db.VarChar(24)
+  name        String   @db.VarChar(120)
+  description String?
+  price       Float
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId])
+  @@map("services")
+}
+
+model User {
+  id                          String    @id @db.VarChar(24)
+  gymId                       String?   @map("gym_id") @db.VarChar(24)
+  name                        String    @db.VarChar(120)
+  email                       String    @unique @db.VarChar(160)
+  password                    String    @db.VarChar(255)
+  passwordResetToken          String?   @map("password_reset_token") @db.VarChar(255)
+  passwordResetTokenExpiresAt DateTime? @map("password_reset_token_expires_at")
+  role                        UserRole
+  phone                       String?   @db.VarChar(20)
+  isActive                    Boolean   @default(true) @map("is_active")
+  createdAt                   DateTime  @default(now()) @map("created_at")
+  updatedAt                   DateTime  @updatedAt @map("updated_at")
+
+  gym Gym? @relation(fields: [gymId], references: [id], onDelete: SetNull)
+  subscriptions Subscription[] @relation("MemberSubscriptions")
+
+  @@index([gymId])
+  @@map("users")
+}
+
+model Plan {
+  id           String   @id @db.VarChar(24)
+  gymId        String   @map("gym_id") @db.VarChar(24)
+  name         String   @db.VarChar(120)
+  price        Float
+  durationDays Int      @map("duration_days")
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+
+  @@index([gymId])
+  @@map("plans")
+}
+
+model Subscription {
+  id         String   @id @db.VarChar(24)
+  gymId      String   @map("gym_id") @db.VarChar(24)
+  memberId   String   @map("member_id") @db.VarChar(24)
+  planId     String   @map("plan_id") @db.VarChar(24)
+  startDate  DateTime @map("start_date")
+  endDate    DateTime @map("end_date")
+  status     String   @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  gym    Gym  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member User @relation("MemberSubscriptions", fields: [memberId], references: [id], onDelete: Cascade)
+  plan   Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([gymId])
+  @@index([memberId])
+  @@index([planId])
+  @@map("subscriptions")
+}
